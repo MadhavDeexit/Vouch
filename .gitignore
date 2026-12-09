@@ -1,0 +1,17 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Secrets and local config
+.env
+
+# Uploaded evidence files
+backend/uploads/
+
+# Node (for later)
+node_modules/
+
+# OS / editor
+.DS_Store
+.vscode/
