@@ -1,6 +1,14 @@
 from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    computed_field,
+    model_validator,
+)
 
 
 class AuditCreate(BaseModel):
@@ -36,3 +44,52 @@ class ControlOut(ControlCreate):
 
     id: int
     audit_id: int
+
+
+Role = Literal["admin", "owner", "reviewer"]
+Status = Literal["pending", "submitted", "approved", "rejected"]
+
+
+class UserCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    email: EmailStr
+    role: Role
+
+
+class UserOut(UserCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+
+
+class RequestCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    description: str | None = None
+    due_date: date
+    owner_id: int
+    reviewer_id: int | None = None
+
+
+class RequestOut(RequestCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    control_id: int
+    status: Status
+    created_at: datetime
+
+    @computed_field
+    @property
+    def is_overdue(self) -> bool:
+        return self.due_date < date.today() and self.status != "approved"
+
+
+class AuditSummary(BaseModel):
+    total: int
+    pending: int
+    submitted: int
+    approved: int
+    rejected: int
+    overdue: int
+
