@@ -10,10 +10,12 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Vouch API")
 
-from routers import audits, evidence_requests, users  
+from routers import audits, evidence_requests, users, evidence_files, reviews
 app.include_router(audits.router)
 app.include_router(evidence_requests.router)
 app.include_router(users.router)
+app.include_router(evidence_files.router)
+app.include_router(reviews.router)
 
 
 @app.get("/")

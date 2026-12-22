@@ -15,3 +15,10 @@ DATABASE_URL = URL.create(
     port=5432,
     database=os.getenv("POSTGRES_DB"),
 )
+
+
+UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+ALLOWED_EXTENSIONS = {
+    ".pdf", ".png", ".jpg", ".jpeg", ".txt", ".csv", ".log", ".docx", ".xlsx",
+}

@@ -93,3 +93,38 @@ class AuditSummary(BaseModel):
     rejected: int
     overdue: int
 
+
+class FileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    request_id: int
+    original_filename: str
+    content_type: str | None
+    size_bytes: int
+    sha256: str
+    uploaded_by_id: int
+    uploaded_at: datetime
+
+
+class ReviewCreate(BaseModel):
+    user_id: int
+    decision: Literal["approved", "rejected"]
+    comment: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def rejection_needs_comment(self):
+        if self.decision == "rejected" and not (self.comment and self.comment.strip()):
+            raise ValueError("A comment is required when rejecting evidence")
+        return self
+
+
+class ReviewOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    request_id: int
+    reviewer_id: int
+    decision: str
+    comment: str | None
+    created_at: datetime
