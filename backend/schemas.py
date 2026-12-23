@@ -50,17 +50,26 @@ Role = Literal["admin", "owner", "reviewer"]
 Status = Literal["pending", "submitted", "approved", "rejected"]
 
 
-class UserCreate(BaseModel):
+class UserBase(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     email: EmailStr
     role: Role
 
 
-class UserOut(UserCreate):
+class UserCreate(UserBase):
+    password: str = Field(min_length=10, max_length=128)
+
+
+class UserOut(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     created_at: datetime
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
 
 
 class RequestCreate(BaseModel):

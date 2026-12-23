@@ -3,20 +3,17 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import models  # noqa: F401  (loads the table definitions)
-from database import Base, engine, get_db
-
-# Create any missing tables. We'll replace this with Alembic migrations later.
-Base.metadata.create_all(bind=engine)
+from database import get_db
 
 app = FastAPI(title="Vouch API")
 
-from routers import audits, evidence_requests, users, evidence_files, reviews
+from routers import audits, evidence_requests, users, evidence_files, reviews, auth
 app.include_router(audits.router)
 app.include_router(evidence_requests.router)
 app.include_router(users.router)
 app.include_router(evidence_files.router)
 app.include_router(reviews.router)
-
+app.include_router(auth.router)
 
 @app.get("/")
 def root():
