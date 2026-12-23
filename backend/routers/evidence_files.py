@@ -2,7 +2,8 @@ import hashlib
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from security import get_current_user, get_visible_request_or_404
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -30,14 +31,12 @@ SIGNATURES = {
 )
 def upload_file(
     request_id: int,
-    user_id: int = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
 ):
-    req = db.get(models.EvidenceRequest, request_id)
-    if req is None:
-        raise HTTPException(status_code=404, detail="Request not found")
-    if user_id != req.owner_id:
+    req = get_visible_request_or_404(db, request_id, user)
+    if user.id != req.owner_id:
         raise HTTPException(
             status_code=403, detail="Only the request owner can upload evidence"
         )
@@ -92,7 +91,7 @@ def upload_file(
         content_type=file.content_type,
         size_bytes=size,
         sha256=sha.hexdigest(),
-        uploaded_by_id=user_id,
+        uploaded_by_id=user.id
     )
     req.status = "submitted"
     db.add(record)
@@ -102,9 +101,12 @@ def upload_file(
 
 
 @router.get("/requests/{request_id}/files", response_model=list[schemas.FileOut])
-def list_files(request_id: int, db: Session = Depends(get_db)):
-    if db.get(models.EvidenceRequest, request_id) is None:
-        raise HTTPException(status_code=404, detail="Request not found")
+def list_files(
+    request_id: int,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    get_visible_request_or_404(db, request_id, user)
     return db.scalars(
         select(models.EvidenceFile)
         .where(models.EvidenceFile.request_id == request_id)
@@ -113,14 +115,19 @@ def list_files(request_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/files/{file_id}/download")
-def download_file(file_id: int, db: Session = Depends(get_db)):
+def download_file(
+    file_id: int,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
     record = db.get(models.EvidenceFile, file_id)
     if record is None:
         raise HTTPException(status_code=404, detail="File not found")
+    # Same visibility rule as the request the file belongs to.
+    get_visible_request_or_404(db, record.request_id, user)
     path = UPLOAD_DIR / record.stored_filename
     if not path.is_file():
         raise HTTPException(status_code=404, detail="File missing on disk")
-    # octet-stream forces a download, so the browser never runs the file.
     return FileResponse(
         path,
         filename=record.original_filename,

@@ -117,7 +117,6 @@ class FileOut(BaseModel):
 
 
 class ReviewCreate(BaseModel):
-    user_id: int
     decision: Literal["approved", "rejected"]
     comment: str | None = Field(default=None, max_length=2000)
 

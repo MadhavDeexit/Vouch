@@ -5,8 +5,12 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from database import get_db
+from security import get_current_user, require_role
 
-router = APIRouter(prefix="/audits", tags=["audits"])
+# Every endpoint in this router needs a valid login.
+router = APIRouter(
+    prefix="/audits", tags=["audits"], dependencies=[Depends(get_current_user)]
+)
 
 
 def get_audit_or_404(db: Session, audit_id: int) -> models.Audit:
@@ -17,7 +21,11 @@ def get_audit_or_404(db: Session, audit_id: int) -> models.Audit:
 
 
 @router.post("", response_model=schemas.AuditOut, status_code=201)
-def create_audit(payload: schemas.AuditCreate, db: Session = Depends(get_db)):
+def create_audit(
+    payload: schemas.AuditCreate,
+    db: Session = Depends(get_db),
+    _admin: models.User = Depends(require_role("admin")),
+):
     audit = models.Audit(**payload.model_dump())
     db.add(audit)
     db.commit()
@@ -39,7 +47,10 @@ def read_audit(audit_id: int, db: Session = Depends(get_db)):
     "/{audit_id}/controls", response_model=schemas.ControlOut, status_code=201
 )
 def add_control(
-    audit_id: int, payload: schemas.ControlCreate, db: Session = Depends(get_db)
+    audit_id: int,
+    payload: schemas.ControlCreate,
+    db: Session = Depends(get_db),
+    _admin: models.User = Depends(require_role("admin")),
 ):
     get_audit_or_404(db, audit_id)
     control = models.Control(audit_id=audit_id, **payload.model_dump())

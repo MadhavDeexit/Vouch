@@ -62,3 +62,17 @@ def require_role(*roles: str):
         return user
 
     return checker
+
+
+def can_view_request(user: models.User, req: models.EvidenceRequest) -> bool:
+    return user.role == "admin" or user.id in (req.owner_id, req.reviewer_id)
+
+
+def get_visible_request_or_404(
+    db: Session, request_id: int, user: models.User
+) -> models.EvidenceRequest:
+    req = db.get(models.EvidenceRequest, request_id)
+    if req is None or not can_view_request(user, req):
+        # 404 for both cases, so we never reveal that someone else's request exists
+        raise HTTPException(status_code=404, detail="Request not found")
+    return req

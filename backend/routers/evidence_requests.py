@@ -1,15 +1,18 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 import models
 import schemas
 from database import get_db
 from routers.audits import get_audit_or_404
+from security import get_current_user, get_visible_request_or_404, require_role
 
-router = APIRouter(tags=["evidence requests"])
+router = APIRouter(
+    tags=["evidence requests"], dependencies=[Depends(get_current_user)]
+)
 
 
 @router.post(
@@ -18,7 +21,10 @@ router = APIRouter(tags=["evidence requests"])
     status_code=201,
 )
 def create_request(
-    control_id: int, payload: schemas.RequestCreate, db: Session = Depends(get_db)
+    control_id: int,
+    payload: schemas.RequestCreate,
+    db: Session = Depends(get_db),
+    _admin: models.User = Depends(require_role("admin")),
 ):
     if db.get(models.Control, control_id) is None:
         raise HTTPException(status_code=404, detail="Control not found")
@@ -45,8 +51,17 @@ def list_requests(
     owner_id: int | None = None,
     audit_id: int | None = None,
     db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
 ):
     stmt = select(models.EvidenceRequest)
+    if user.role != "admin":
+        # Non-admins only ever see requests they own or review.
+        stmt = stmt.where(
+            or_(
+                models.EvidenceRequest.owner_id == user.id,
+                models.EvidenceRequest.reviewer_id == user.id,
+            )
+        )
     if audit_id is not None:
         stmt = stmt.join(
             models.Control, models.EvidenceRequest.control_id == models.Control.id
@@ -64,22 +79,34 @@ def list_requests(
 
 
 @router.get("/requests/{request_id}", response_model=schemas.RequestOut)
-def read_request(request_id: int, db: Session = Depends(get_db)):
-    req = db.get(models.EvidenceRequest, request_id)
-    if req is None:
-        raise HTTPException(status_code=404, detail="Request not found")
-    return req
+def read_request(
+    request_id: int,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    return get_visible_request_or_404(db, request_id, user)
 
 
 @router.get("/audits/{audit_id}/summary", response_model=schemas.AuditSummary)
-def audit_summary(audit_id: int, db: Session = Depends(get_db)):
+def audit_summary(
+    audit_id: int,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
     get_audit_or_404(db, audit_id)
-    in_audit = (
+    base = (
         select(models.EvidenceRequest)
         .join(models.Control, models.EvidenceRequest.control_id == models.Control.id)
         .where(models.Control.audit_id == audit_id)
-        .subquery()
     )
+    if user.role != "admin":
+        base = base.where(
+            or_(
+                models.EvidenceRequest.owner_id == user.id,
+                models.EvidenceRequest.reviewer_id == user.id,
+            )
+        )
+    in_audit = base.subquery()
     rows = db.execute(
         select(in_audit.c.status, func.count()).group_by(in_audit.c.status)
     ).all()

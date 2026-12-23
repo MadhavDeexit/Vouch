@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from database import get_db
+from security import get_current_user, get_visible_request_or_404
 
 router = APIRouter(tags=["reviews"])
 
@@ -15,14 +16,13 @@ router = APIRouter(tags=["reviews"])
     status_code=201,
 )
 def review_request(
-    request_id: int, payload: schemas.ReviewCreate, db: Session = Depends(get_db)
+    request_id: int,
+    payload: schemas.ReviewCreate,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
 ):
-    req = db.get(models.EvidenceRequest, request_id)
-    if req is None:
-        raise HTTPException(status_code=404, detail="Request not found")
-    if db.get(models.User, payload.user_id) is None:
-        raise HTTPException(status_code=400, detail="User not found")
-    if req.reviewer_id != payload.user_id:
+    req = get_visible_request_or_404(db, request_id, user)
+    if req.reviewer_id != user.id:
         raise HTTPException(
             status_code=403,
             detail="Only the assigned reviewer can review this request",
@@ -32,10 +32,9 @@ def review_request(
             status_code=409,
             detail=f"Only submitted requests can be reviewed (current: {req.status})",
         )
-
     review = models.Review(
         request_id=request_id,
-        reviewer_id=payload.user_id,
+        reviewer_id=user.id,
         decision=payload.decision,
         comment=payload.comment,
     )
@@ -47,9 +46,12 @@ def review_request(
 
 
 @router.get("/requests/{request_id}/reviews", response_model=list[schemas.ReviewOut])
-def list_reviews(request_id: int, db: Session = Depends(get_db)):
-    if db.get(models.EvidenceRequest, request_id) is None:
-        raise HTTPException(status_code=404, detail="Request not found")
+def list_reviews(
+    request_id: int,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    get_visible_request_or_404(db, request_id, user)
     return db.scalars(
         select(models.Review)
         .where(models.Review.request_id == request_id)
