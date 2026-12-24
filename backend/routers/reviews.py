@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
+from activity import log_event
 import models
 import schemas
 from database import get_db
@@ -40,6 +40,8 @@ def review_request(
     )
     req.status = payload.decision
     db.add(review)
+    log_event(db, f"request.{payload.decision}", actor=user, entity_type="request",
+              entity_id=request_id, details={"comment": payload.comment})
     db.commit()
     db.refresh(review)
     return review

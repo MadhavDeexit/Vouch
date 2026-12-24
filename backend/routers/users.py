@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from activity import log_event
 
 import models
 import schemas
@@ -14,7 +15,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 def create_user(
     payload: schemas.UserCreate,
     db: Session = Depends(get_db),
-    _admin: models.User = Depends(require_role("admin")),
+    admin: models.User = Depends(require_role("admin")),
 ):
     email = payload.email.lower()
     if db.scalar(select(models.User).where(models.User.email == email)):
@@ -26,6 +27,9 @@ def create_user(
         password_hash=hash_password(payload.password),
     )
     db.add(user)
+    db.flush()
+    log_event(db, "user.created", actor=admin, entity_type="user",
+              entity_id=user.id, details={"role": user.role})
     db.commit()
     db.refresh(user)
     return user

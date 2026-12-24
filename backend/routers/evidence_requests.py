@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
+from activity import log_event
 
 import models
 import schemas
@@ -24,7 +25,7 @@ def create_request(
     control_id: int,
     payload: schemas.RequestCreate,
     db: Session = Depends(get_db),
-    _admin: models.User = Depends(require_role("admin")),
+    admin: models.User = Depends(require_role("admin")),
 ):
     if db.get(models.Control, control_id) is None:
         raise HTTPException(status_code=404, detail="Control not found")
@@ -39,6 +40,8 @@ def create_request(
             )
     req = models.EvidenceRequest(control_id=control_id, **payload.model_dump())
     db.add(req)
+    db.flush()
+    log_event(db, "request.created", actor=admin, entity_type="request", entity_id=req.id)
     db.commit()
     db.refresh(req)
     return req

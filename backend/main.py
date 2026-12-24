@@ -7,12 +7,13 @@ from database import get_db
 
 app = FastAPI(title="Vouch API")
 
-from routers import audits, evidence_requests, users, evidence_files, reviews, auth
+from routers import audits, evidence_requests, users, evidence_files, reviews, auth, activity_log
 app.include_router(audits.router)
 app.include_router(evidence_requests.router)
 app.include_router(users.router)
 app.include_router(evidence_files.router)
 app.include_router(reviews.router)
+app.include_router(activity_log.router)
 app.include_router(auth.router)
 
 @app.get("/")

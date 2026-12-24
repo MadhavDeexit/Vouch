@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from activity import log_event
 
 import models
 import schemas
@@ -24,10 +25,12 @@ def get_audit_or_404(db: Session, audit_id: int) -> models.Audit:
 def create_audit(
     payload: schemas.AuditCreate,
     db: Session = Depends(get_db),
-    _admin: models.User = Depends(require_role("admin")),
+    admin: models.User = Depends(require_role("admin")),
 ):
     audit = models.Audit(**payload.model_dump())
     db.add(audit)
+    db.flush()
+    log_event(db, "audit.created", actor=admin, entity_type="audit", entity_id=audit.id)
     db.commit()
     db.refresh(audit)
     return audit
@@ -50,11 +53,13 @@ def add_control(
     audit_id: int,
     payload: schemas.ControlCreate,
     db: Session = Depends(get_db),
-    _admin: models.User = Depends(require_role("admin")),
+    admin: models.User = Depends(require_role("admin")),
 ):
     get_audit_or_404(db, audit_id)
     control = models.Control(audit_id=audit_id, **payload.model_dump())
     db.add(control)
+    db.flush()
+    log_event(db, "control.created", actor=admin, entity_type="control", entity_id=control.id)
     db.commit()
     db.refresh(control)
     return control

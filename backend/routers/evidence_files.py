@@ -7,6 +7,7 @@ from security import get_current_user, get_visible_request_or_404
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from activity import log_event
 
 import models
 import schemas
@@ -95,6 +96,10 @@ def upload_file(
     )
     req.status = "submitted"
     db.add(record)
+    db.flush()
+    log_event(db, "evidence.uploaded", actor=user, entity_type="request",
+              entity_id=request_id,
+              details={"file_id": record.id, "sha256": record.sha256})
     db.commit()
     db.refresh(record)
     return record
@@ -128,6 +133,8 @@ def download_file(
     path = UPLOAD_DIR / record.stored_filename
     if not path.is_file():
         raise HTTPException(status_code=404, detail="File missing on disk")
+    log_event(db, "evidence.downloaded", actor=user, entity_type="file", entity_id=record.id)
+    db.commit()
     return FileResponse(
         path,
         filename=record.original_filename,

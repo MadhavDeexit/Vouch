@@ -136,3 +136,23 @@ class ReviewOut(BaseModel):
     decision: str
     comment: str | None
     created_at: datetime
+
+
+class LogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_email: str | None
+    action: str
+    entity_type: str | None
+    entity_id: int | None
+    details: dict | None
+    ip_address: str | None
+    created_at: datetime
+    hash: str
+
+
+class ChainStatus(BaseModel):
+    ok: bool
+    checked: int
+    broken_at_id: int | None

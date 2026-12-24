@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from activity import log_event
 
 import models
 import schemas
@@ -18,16 +19,20 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/login", response_model=schemas.Token)
 def login(
-    form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
+    request: Request,
+    form: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
 ):
-    # The form field is called "username", but we use the email address there.
-    user = db.scalar(
-        select(models.User).where(models.User.email == form.username.lower())
-    )
+    email = form.username.lower()
+    user = db.scalar(select(models.User).where(models.User.email == email))
     hash_to_check = user.password_hash if user else DUMMY_HASH
     password_ok = verify_password(form.password, hash_to_check)
     if user is None or not password_ok:
+        log_event(db, "login.failed", actor_email=email[:320], request=request)
+        db.commit()
         raise HTTPException(status_code=401, detail="Incorrect email or password")
+    log_event(db, "login.success", actor=user, request=request)
+    db.commit()
     return {"access_token": create_access_token(user.id), "token_type": "bearer"}
 
 
