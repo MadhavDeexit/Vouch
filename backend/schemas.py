@@ -186,3 +186,12 @@ class CodeIn(BaseModel):
 
 class BackupCodesOut(BaseModel):
     backup_codes: list[str]
+
+
+class ForgotPassword(BaseModel):
+    email: EmailStr
+
+
+class ResetPassword(BaseModel):
+    token: str = Field(max_length=200)
+    new_password: str = Field(min_length=10, max_length=128)

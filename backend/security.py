@@ -28,7 +28,8 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 def create_token(user_id: int, token_type: str, minutes: int) -> str:
     expires = datetime.now(timezone.utc) + timedelta(minutes=minutes)
-    payload = {"sub": str(user_id), "typ": token_type, "exp": expires}
+    payload = {"sub": str(user_id), "typ": token_type, "exp": expires,
+               "iat": datetime.now(timezone.utc).timestamp()}
     return jwt.encode(payload, JWT_SECRET, algorithm=ALGORITHM)
 
 
@@ -44,14 +45,21 @@ def unauthorized() -> HTTPException:
     )
 
 
-def decode_token(token: str, expected_type: str) -> int:
+def user_from_token(db: Session, token: str, expected_type: str) -> models.User:
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[ALGORITHM])
         if payload["typ"] != expected_type:
             raise unauthorized()
-        return int(payload["sub"])
+        user = db.get(models.User, int(payload["sub"]))
+        issued = float(payload["iat"])
     except (jwt.InvalidTokenError, KeyError, ValueError):
         raise unauthorized()
+    if user is None:
+        raise unauthorized()
+    changed = user.password_changed_at
+    if changed and issued < changed.timestamp():
+        raise unauthorized()  # issued before the password changed
+    return user
 
 
 def get_current_user(
@@ -60,11 +68,7 @@ def get_current_user(
 ) -> models.User:
     if credentials is None:
         raise unauthorized()
-    user = db.get(models.User, decode_token(credentials.credentials, "access"))
-    if user is None:
-        raise unauthorized()
-    return user
-
+    return user_from_token(db, credentials.credentials, "access")
 
 def require_role(*roles: str):
     """Use as a dependency: Depends(require_role("admin"))."""

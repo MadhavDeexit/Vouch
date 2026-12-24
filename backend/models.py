@@ -53,7 +53,7 @@ class User(Base):
         Boolean, default=False, server_default=false()
     )
     mfa_last_step: Mapped[int | None] = mapped_column(Integer)
-
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 class EvidenceRequest(Base):
     __tablename__ = "evidence_requests"
@@ -122,4 +122,14 @@ class BackupCode(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     code_hash: Mapped[str] = mapped_column(String(64))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PasswordReset(Base):
+    __tablename__ = "password_resets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

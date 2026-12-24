@@ -13,7 +13,7 @@ from security import (
     DUMMY_HASH,
     create_access_token,
     create_token,
-    decode_token,
+    user_from_token,
     get_current_user,
     verify_password,
 )
@@ -59,7 +59,7 @@ def login(
 def mfa_verify(
     payload: schemas.MfaVerify, request: Request, db: Session = Depends(get_db)
 ):
-    user = db.get(models.User, decode_token(payload.mfa_token, "mfa"))
+    user = user_from_token(db, payload.mfa_token, "mfa")
     if user is None or not user.mfa_enabled:
         raise HTTPException(401, "Invalid request")
     check_lockout(db, user.email, request)
