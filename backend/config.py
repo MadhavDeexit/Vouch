@@ -24,7 +24,12 @@ ALLOWED_EXTENSIONS = {
 }
 
 
-JWT_SECRET = os.getenv("JWT_SECRET")
-if not JWT_SECRET:
-    raise RuntimeError("JWT_SECRET is not set. Add it to your .env file.")
+def required_env(name: str) -> str:
+    value = os.getenv(name)
+    if not value:
+        raise RuntimeError(f"{name} is not set. Add it to your .env file.")
+    return value
+
 ACCESS_TOKEN_MINUTES = 30
+JWT_SECRET = required_env("JWT_SECRET")
+MFA_KEY = required_env("MFA_KEY")

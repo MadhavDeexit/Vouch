@@ -62,6 +62,7 @@ class UserCreate(UserBase):
 
 class UserOut(UserBase):
     model_config = ConfigDict(from_attributes=True)
+    mfa_enabled: bool
 
     id: int
     created_at: datetime
@@ -156,3 +157,32 @@ class ChainStatus(BaseModel):
     ok: bool
     checked: int
     broken_at_id: int | None
+
+
+class LoginOut(BaseModel):
+    access_token: str | None = None
+    token_type: str = "bearer"
+    mfa_required: bool = False
+    mfa_token: str | None = None
+
+
+class MfaVerify(BaseModel):
+    mfa_token: str
+    code: str = Field(min_length=6, max_length=32)
+
+
+class PasswordConfirm(BaseModel):
+    password: str = Field(max_length=128)
+
+
+class MfaSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=8)
+
+
+class BackupCodesOut(BaseModel):
+    backup_codes: list[str]

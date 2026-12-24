@@ -1,8 +1,8 @@
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
-from sqlalchemy import select, text
+from sqlalchemy import select, text, func
 
 import models
 
@@ -48,3 +48,30 @@ def log_event(db, action, *, actor=None, actor_email=None, entity_type=None,
     entry.hash = compute_hash(entry)
     db.add(entry)
     db.flush()
+
+
+MAX_FAILURES = 5
+LOCK_MINUTES = 15
+
+
+def lock_log(db):
+    """Make login checks run one at a time, so parallel guesses can't slip through."""
+    db.execute(text("SELECT pg_advisory_xact_lock(727001)"))
+
+
+def recent_failures(db, email: str) -> int:
+    log = models.AuditLog
+    since = datetime.now(timezone.utc) - timedelta(minutes=LOCK_MINUTES)
+    last_success = db.scalar(
+        select(func.max(log.id)).where(
+            log.actor_email == email, log.action == "login.success"
+        )
+    ) or 0
+    return db.scalar(
+        select(func.count()).select_from(log).where(
+            log.actor_email == email,
+            log.action.in_(["login.failed", "mfa.failed"]),
+            log.created_at >= since,
+            log.id > last_success,
+        )
+    )
