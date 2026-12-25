@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import Login from './Login'
+import type { User } from './api'
 
 export default function App() {
-  const [status, setStatus] = useState('Checking...')
+  const [session, setSession] = useState<{ token: string; user: User } | null>(null)
 
-  useEffect(() => {
-    fetch('/api/health')
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data) => setStatus(data.status))
-      .catch(() => setStatus('API not reachable'))
-  }, [])
+  if (!session) {
+    return <Login onLogin={(token, user) => setSession({ token, user })} />
+  }
 
   return (
-    <main>
-      <h1>Vouch</h1>
-      <p>API status: {status}</p>
+    <main className="center">
+      <div className="card">
+        <h1>Welcome, {session.user.name}</h1>
+        <p className="muted">Signed in as {session.user.role}</p>
+        <button onClick={() => setSession(null)}>Sign out</button>
+      </div>
     </main>
   )
 }
