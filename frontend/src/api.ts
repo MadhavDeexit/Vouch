@@ -17,6 +17,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new Error('Cannot reach the server')
   })
   const data = await res.json().catch(() => null)
+  if (res.status === 401 && options.headers && 'Authorization' in options.headers) {
+    window.dispatchEvent(new Event('session-expired'))
+  }
   if (!res.ok) {
     throw new Error(
       typeof data?.detail === 'string' ? data.detail : 'Something went wrong',
@@ -40,3 +43,33 @@ export const verifyMfa = (mfaToken: string, code: string) =>
 
 export const getMe = (token: string) =>
   request<User>('/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+
+
+export type Audit = { id: number; name: string; company: string; framework: string }
+
+export type Summary = {
+  total: number
+  pending: number
+  submitted: number
+  approved: number
+  rejected: number
+  overdue: number
+}
+
+export type EvidenceRequest = {
+  id: number
+  title: string
+  due_date: string
+  status: 'pending' | 'submitted' | 'approved' | 'rejected'
+  is_overdue: boolean
+}
+
+const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } })
+
+export const getAudits = (token: string) => request<Audit[]>('/audits', auth(token))
+
+export const getSummary = (token: string, auditId: number) =>
+  request<Summary>(`/audits/${auditId}/summary`, auth(token))
+
+export const getRequests = (token: string, auditId: number) =>
+  request<EvidenceRequest[]>(`/requests?audit_id=${auditId}`, auth(token))

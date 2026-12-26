@@ -1,21 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import Dashboard from './Dashboard'
 import Login from './Login'
 import type { User } from './api'
 
 export default function App() {
   const [session, setSession] = useState<{ token: string; user: User } | null>(null)
 
+  useEffect(() => {
+    const expire = () => setSession(null)
+    window.addEventListener('session-expired', expire)
+    return () => window.removeEventListener('session-expired', expire)
+  }, [])
+
   if (!session) {
     return <Login onLogin={(token, user) => setSession({ token, user })} />
   }
-
-  return (
-    <main className="center">
-      <div className="card">
-        <h1>Welcome, {session.user.name}</h1>
-        <p className="muted">Signed in as {session.user.role}</p>
-        <button onClick={() => setSession(null)}>Sign out</button>
-      </div>
-    </main>
-  )
+  return <Dashboard token={session.token} user={session.user} onLogout={() => setSession(null)} />
 }
