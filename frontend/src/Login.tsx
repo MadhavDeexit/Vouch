@@ -1,3 +1,4 @@
+import ForgotPassword from './ForgotPassword'
 import { useState } from 'react'
 import { getMe, login, verifyMfa, type User } from './api'
 
@@ -10,6 +11,7 @@ export default function Login({ onLogin }: Props) {
   const [mfaToken, setMfaToken] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [forgot, setForgot] = useState(false)
 
   async function finish(token: string) {
     onLogin(token, await getMe(token))
@@ -37,6 +39,8 @@ export default function Login({ onLogin }: Props) {
       setBusy(false)
     }
   }
+
+  if (forgot) return <ForgotPassword onBack={() => setForgot(false)} />
 
   return (
     <main className="center">
@@ -82,6 +86,11 @@ export default function Login({ onLogin }: Props) {
           <button type="button" className="link"
             onClick={() => { setMfaToken(null); setCode(''); setError('') }}>
             Back to sign in
+          </button>
+        )}
+        {!mfaToken && (
+          <button type="button" className="link" onClick={() => setForgot(true)}>
+            Forgot password?
           </button>
         )}
       </form>

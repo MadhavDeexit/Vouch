@@ -128,3 +128,15 @@ export type ChainStatus = { ok: boolean; checked: number; broken_at_id: number |
 
 export const getActivity = (token: string) => request<LogEntry[]>('/activity', auth(token))
 export const verifyChain = (token: string) => request<ChainStatus>('/activity/verify', auth(token))
+
+
+const json = (body: object): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+export const forgotPassword = (email: string) =>
+  request<{ message: string }>('/auth/forgot-password', json({ email }))
+export const resetPassword = (token: string, new_password: string) =>
+  request<{ message: string }>('/auth/reset-password', json({ token, new_password }))
