@@ -1,3 +1,4 @@
+import RequestDetail from './RequestDetail'
 import { useEffect, useState } from 'react'
 import {
   getAudits, getRequests, getSummary,
@@ -19,6 +20,8 @@ export default function Dashboard({ token, user, onLogout }: Props) {
   const [auditId, setAuditId] = useState<number | null>(null)
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
+  const [openId, setOpenId] = useState<number | null>(null)
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     getAudits(token)
@@ -38,7 +41,7 @@ export default function Dashboard({ token, user, onLogout }: Props) {
       })
       .catch((e: Error) => current && setError(e.message))
     return () => { current = false }
-  }, [token, auditId])
+  }, [token, auditId, version])
 
   const loading = audits === null || (auditId !== null && data?.auditId !== auditId)
   const rows = [...(data?.requests ?? [])].sort(
@@ -55,14 +58,17 @@ export default function Dashboard({ token, user, onLogout }: Props) {
           <button onClick={onLogout}>Sign out</button>
         </div>
       </nav>
-
+      {openId !== null && (
+        <RequestDetail key={openId} token={token} user={user} requestId={openId}
+          onChanged={() => setVersion((v) => v + 1)} onClose={() => setOpenId(null)} />
+      )}
       <main className="content">
         <h1>Dashboard</h1>
 
         {audits && audits.length > 0 && (
           <label>
             Audit
-            <select value={auditId ?? ''} onChange={(e) => setAuditId(Number(e.target.value))}>
+            <select value={auditId ?? ''} onChange={(e) => { setAuditId(Number(e.target.value)); setOpenId(null) }}>
               {audits.map((a) => (
                 <option key={a.id} value={a.id}>{a.name} ({a.company})</option>
               ))}
@@ -99,10 +105,7 @@ export default function Dashboard({ token, user, onLogout }: Props) {
                       <tr key={r.id}>
                         <td>{r.title}</td>
                         <td>{formatDate(r.due_date)}</td>
-                        <td>
-                          <span className={`badge ${r.status}`}>{r.status}</span>
-                          {r.is_overdue && <span className="badge late">overdue</span>}
-                        </td>
+                        <td><button className="link" onClick={() => setOpenId(r.id)}>{r.title}</button></td>
                       </tr>
                     ))}
                   </tbody>

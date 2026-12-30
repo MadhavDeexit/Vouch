@@ -73,3 +73,44 @@ export const getSummary = (token: string, auditId: number) =>
 
 export const getRequests = (token: string, auditId: number) =>
   request<EvidenceRequest[]>(`/requests?audit_id=${auditId}`, auth(token))
+
+
+export type RequestDetails = EvidenceRequest & {
+  owner_id: number
+  reviewer_id: number | null
+}
+export type EvidenceFile = { id: number; original_filename: string; sha256: string }
+export type Review = { id: number; decision: string; comment: string | null; created_at: string }
+
+export const getRequest = (token: string, id: number) =>
+  request<RequestDetails>(`/requests/${id}`, auth(token))
+export const getFiles = (token: string, id: number) =>
+  request<EvidenceFile[]>(`/requests/${id}/files`, auth(token))
+export const getReviews = (token: string, id: number) =>
+  request<Review[]>(`/requests/${id}/reviews`, auth(token))
+
+export function uploadFile(token: string, id: number, file: File) {
+  const body = new FormData()
+  body.append('file', file)
+  return request(`/requests/${id}/files`, { method: 'POST', body, ...auth(token) })
+}
+
+export const reviewRequest = (
+  token: string, id: number, decision: 'approved' | 'rejected', comment: string,
+) =>
+  request(`/requests/${id}/review`, {
+    method: 'POST',
+    headers: { ...auth(token).headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, comment: comment || null }),
+  })
+
+export async function downloadFile(token: string, file: EvidenceFile) {
+  const res = await fetch(`/api/files/${file.id}/download`, auth(token))
+  if (!res.ok) throw new Error('Download failed')
+  const url = URL.createObjectURL(await res.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = file.original_filename
+  link.click()
+  URL.revokeObjectURL(url)
+}

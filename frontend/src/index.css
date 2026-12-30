@@ -61,3 +61,9 @@ th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--bor
   .who { margin-top: 0; }
   .content { padding: 16px; }
 }
+
+.detail { display: grid; gap: 12px; justify-items: start; }
+h3 { margin: 8px 0 0; font-size: 16px; }
+textarea { width: 360px; max-width: 100%; min-height: 80px; padding: 8px; font: inherit; }
+button.danger { background: var(--danger); }
+button:disabled { cursor: not-allowed; }
