@@ -114,3 +114,17 @@ export async function downloadFile(token: string, file: EvidenceFile) {
   link.click()
   URL.revokeObjectURL(url)
 }
+
+
+export type LogEntry = {
+  id: number
+  actor_email: string | null
+  action: string
+  entity_type: string | null
+  entity_id: number | null
+  created_at: string
+}
+export type ChainStatus = { ok: boolean; checked: number; broken_at_id: number | null }
+
+export const getActivity = (token: string) => request<LogEntry[]>('/activity', auth(token))
+export const verifyChain = (token: string) => request<ChainStatus>('/activity/verify', auth(token))

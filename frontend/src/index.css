@@ -67,3 +67,6 @@ h3 { margin: 8px 0 0; font-size: 16px; }
 textarea { width: 360px; max-width: 100%; min-height: 80px; padding: 8px; font: inherit; }
 button.danger { background: var(--danger); }
 button:disabled { cursor: not-allowed; }
+
+button.navlink { background: none; color: var(--text); padding: 0; text-align: left; }
+.ok { margin: 0; color: var(--accent); }
