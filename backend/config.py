@@ -11,7 +11,7 @@ DATABASE_URL = URL.create(
     "postgresql+psycopg",
     username=os.getenv("POSTGRES_USER"),
     password=os.getenv("POSTGRES_PASSWORD"),
-    host="127.0.0.1",
+    host=os.getenv("DB_HOST", "127.0.0.1"),
     port=5432,
     database=os.getenv("POSTGRES_DB"),
 )

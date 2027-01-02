@@ -1,4 +1,22 @@
 services:
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      DB_HOST: db
+      SMTP_HOST: mail
+    volumes:
+      - vouch_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
   mail:
     image: axllent/mailpit:latest
     container_name: vouch-mail
@@ -17,6 +35,11 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - vouch_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      retries: 10  
 
 volumes:
   vouch_pgdata:
+  vouch_uploads:
