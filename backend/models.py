@@ -24,6 +24,8 @@ class Audit(Base):
         back_populates="audit", cascade="all, delete-orphan"
     )
 
+    retention_days: Mapped[int] = mapped_column(Integer, default=365, server_default="365")
+
 
 class Control(Base):
     __tablename__ = "controls"
@@ -85,6 +87,7 @@ class EvidenceFile(Base):
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Review(Base):

@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from sqlalchemy import select
 
 import models
@@ -54,3 +56,20 @@ def test_log_tampering_is_detected(client, world, db):
     db.commit()
     res = client.get("/activity/verify", headers=world.admin)
     assert res.json()["ok"] is False
+
+
+def test_retention_purges_only_expired_files(client, world, db, tmp_path):
+    client.post(f"{world.url}/files", files=TEXT, headers=world.owner)
+    audit = db.scalar(select(models.Audit))
+    url = f"/audits/{audit.id}/retention/purge"
+
+    audit.end_date = date.today()
+    db.commit()
+    assert client.post(url, headers=world.admin).json()["purged"] == 0
+
+    audit.end_date = date.today() - timedelta(days=400)
+    db.commit()
+    assert client.post(url, headers=world.owner).status_code == 403
+    assert client.post(url, headers=world.admin).json()["purged"] == 1
+    assert list(tmp_path.iterdir()) == []
+    assert db.scalar(select(models.EvidenceFile)).purged_at is not None    
